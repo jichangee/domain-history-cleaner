@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "域名历史清理 · Domain Cleaner",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "保存指定域名，一键或定时清理对应的浏览历史，可选择包含子域名。所有数据仅保存在本地。",
   "minimum_chrome_version": "111",
   "permissions": ["history", "storage", "alarms"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {
     "default_title": "域名历史清理",
-    "default_popup": "popup.html",
+    "default_popup": "dist/popup.html",
     "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
   },
   "icons": {

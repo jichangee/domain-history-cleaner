@@ -1,0 +1,22 @@
+:root {
+  color-scheme: light;
+  --primary: #2e6c57;
+  --primary-foreground: #ffffff;
+  --ring: #639a82;
+  --background: #f7f8f6;
+  --secondary: #edf2ed;
+  --secondary-foreground: #355e49;
+}
+
+body {
+  width: 420px;
+  margin: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
