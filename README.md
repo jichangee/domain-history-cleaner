@@ -1,40 +1,102 @@
-# 域名历史清理 · Domain Cleaner
+# Domain History Cleaner
 
-一个无构建步骤、无第三方运行依赖的 Chrome Manifest V3 扩展，用于按指定域名清理历史记录。
+**English** | [简体中文](README.zh-CN.md)
 
-## 安装
+A lightweight Chrome Manifest V3 extension that removes browsing history for the domains you choose, manually or on a recurring schedule. No build step, runtime dependencies, or remote services.
 
-1. 打开 Chrome，访问 `chrome://extensions`。
-2. 打开右上角的「开发者模式」。
-3. 点击「加载已解压的扩展程序」，选择本目录（包含 `manifest.json` 的目录）。
-4. 点击工具栏的拼图图标，将「域名历史清理」固定到工具栏。
+## Features
 
-如果使用 ZIP 包，先解压，再选择解压后的目录。无需执行 npm install 或构建。
+- Save a list of domains by entering a hostname or pasting a full URL.
+- Include or exclude subdomains for each rule.
+- Preview matching URLs before cleaning, or clean immediately.
+- Automatically clean every **15 minutes, 30 minutes, 1 hour, 6 hours, or 24 hours**.
+- See the estimated next scheduled run and the latest completed cleanup, including whether it was manual or automatic.
+- Store rules, schedule settings, and the latest cleanup result locally on your device.
 
-## 使用
+The extension interface is currently in Simplified Chinese. This documentation is available in English and Chinese using the links above.
 
-1. 点击扩展图标，输入域名，例如 `example.com`，或粘贴完整网页地址。
-2. 按需选择「包含子域名」，点击「添加」。规则会自动保存，也可单独修改或移除。
-3. 点击「预览记录」，查看匹配的网址数量与部分网址。
-4. 点击「一键清理」，删除名单中所有域名的全部时间历史。也可以跳过预览直接清理。
+## Install
 
-例如 `example.com` 开启子域名后会匹配 `example.com`、`www.example.com` 和 `a.b.example.com`，不会匹配 `notexample.com` 或 `example.com.other.test`。关闭子域名后只匹配 `example.com`。路径、端口和协议不参与域名匹配；国际化域名以标准 ASCII 形式保存和显示。不支持通配符和正则表达式。
+Requires **Chrome 111 or later**.
 
-预览数量按不同 URL 统计，不是访问次数。重叠规则的分项数量可能重复，总数会去重。每个匹配 URL 的全部访问记录都会被删除。清理时会重新查询，因此预览后新增的匹配记录也会清理。
+1. [Download the source ZIP](https://github.com/jichangee/domain-history-cleaner/archive/refs/heads/main.zip) and extract it, or clone the repository:
+   ```sh
+   git clone https://github.com/jichangee/domain-history-cleaner.git
+   ```
+2. Open `chrome://extensions` in Chrome.
+3. Enable **Developer mode** in the top-right corner.
+4. Click **Load unpacked** and select the extracted or cloned folder containing `manifest.json`.
+5. Use Chrome's extensions menu to pin **域名历史清理 · Domain Cleaner** to your toolbar.
 
-删除无法撤销。此版本仅在点击「一键清理」时执行，不会自动清理。关闭弹窗后，已启动的清理仍由后台继续执行；不要在清理中关闭浏览器或停用扩展。再次打开弹窗可查看最近完成的清理结果。
+No `npm install` or build is needed. After updating the source, click **Reload** on the extension card.
 
-## 权限与隐私
+## Use
 
-- `history`：查询浏览历史，按匹配的 URL 删除记录。
-- `storage`：在本机保存域名规则，以及最近一次清理的时间和数量。
+### Manual cleanup
 
-不使用网络请求、远程脚本、统计或服务器，不保存历史记录副本。不清理 Cookie、缓存、密码、下载记录或书签，也不更改当前标签页。若 Chrome 开启了历史同步，删除的记录可能同步到其他设备，具体由 Chrome 同步设置决定。扩展不读取或操作独立的无痕浏览历史。
+1. Open the extension and enter a domain such as `example.com`, or paste a full webpage URL.
+2. Choose whether to include subdomains (**包含子域名**) and click **添加** (Add). Rules are saved automatically; you can update or remove each rule later.
+3. Click **预览记录** (Preview) to see matching URL counts and a few sample URLs.
+4. Click **一键清理** (Clean) to delete all visits to the matching URLs. Previewing is optional; cleaning always searches history again.
 
-采用 [Chrome History API](https://developer.chrome.com/docs/extensions/reference/api/history)。Chrome 会在安装时提示历史记录权限，这是查询和删除历史所必需的。
+**Deletion cannot be undone.** Closing the popup does not stop a cleanup already running in the background. Keep Chrome running and the extension enabled until it finishes. Reopen the popup to see the latest completed result.
 
-## 开发
+### Scheduled cleanup
 
-核心匹配逻辑位于 `domains.js`，后台查询和清理位于 `background.js`，弹窗位于 `popup.*`。修改后在扩展管理页点击「重新加载」。
+Automatic cleanup is **off by default**.
 
-执行 `npm test` 使用 Node.js 内置测试运行器验证真实域名匹配实现，无需安装依赖。图标由 `scripts/generate-icons.py` 生成，不要手动修改 PNG；修改源脚本后重新生成即可。
+1. Add the domains you want to clean.
+2. In **定时清理** (Scheduled cleanup), choose an interval and click **保存** (Save).
+3. The first cleanup is scheduled one full interval after saving. Later runs repeat at that interval using the current domain rules and subdomain settings.
+4. To stop automatic cleanup, select **关闭自动清理** (Turn off automatic cleanup) and click **保存**. Manual cleanup remains available.
+
+Saving an interval restarts the countdown. An empty domain list skips cleanup without turning the schedule off. Scheduled cleanup deletes matching history without asking for confirmation on each run.
+
+Scheduling uses Chrome's [Alarms API](https://developer.chrome.com/docs/extensions/reference/api/alarms). The popup shows an **estimated** next run: Chrome can delay alarms, and cleanup does not run while Chrome is closed. Device sleep does not wake the device; missed repeating alarms may run once after wake rather than once for every missed interval. If Chrome loses an alarm, the extension recreates it from the saved interval when its background worker starts, with the first run one interval later.
+
+### Domain matching
+
+For `example.com`:
+
+| Setting | Matches | Does not match |
+| --- | --- | --- |
+| Subdomains included | `example.com`, `www.example.com`, `a.b.example.com` | `notexample.com`, `example.com.other.test` |
+| Subdomains excluded | `example.com` | `www.example.com`, `notexample.com` |
+
+Matching uses the hostname of HTTP and HTTPS URLs. Paths, ports, and schemes do not affect domain matching. Internationalized domain names are stored and displayed in their standard ASCII form. Wildcards and regular expressions are not supported.
+
+Counts represent distinct URLs, not visit counts. Overlapping rules can share per-rule counts, but each matching URL is cleaned only once per run. **All visits to each matching URL are deleted, regardless of age.**
+
+## Permissions and privacy
+
+| Permission | Purpose |
+| --- | --- |
+| `history` | Search browsing history and delete visits to matching URLs. |
+| `storage` | Save domain rules, the cleanup interval, and the latest completed cleanup time, count, and source locally. |
+| `alarms` | Schedule recurring cleanup in the background. |
+
+The extension makes no network requests and uses no analytics, remote scripts, or servers. It does not save copies of your browsing history. It does not clear cookies, cache, passwords, download history, or bookmarks, and does not change open tabs. It does not read or operate on separate incognito history.
+
+Chrome may synchronize history deletions to other devices if history sync is enabled; this depends on your Chrome sync settings. Chrome's history permission warning is expected because querying and deleting history requires the [History API](https://developer.chrome.com/docs/extensions/reference/api/history).
+
+## Development
+
+The extension is plain HTML, CSS, and JavaScript modules:
+
+| File | Responsibility |
+| --- | --- |
+| `domains.js` | Domain normalization and history matching. |
+| `background.js` | Preview, deletion, schedule persistence, and alarms. |
+| `popup.html`, `popup.css`, `popup.js` | Popup interface and settings. |
+| `manifest.json` | Extension metadata and permissions. |
+| `scripts/generate-icons.py` | Icon generation source. |
+
+Run the tests using Node.js 20 or later:
+
+```sh
+npm test
+```
+
+Tests use Node's built-in test runner. Domain tests exercise the actual matching implementation; background tests exercise the real message and alarm handlers with in-memory Chrome API substitutes. No dependencies need to be installed.
+
+Icons are generated assets. Change `scripts/generate-icons.py` and regenerate the PNG files instead of editing them manually.
