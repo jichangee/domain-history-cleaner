@@ -3,7 +3,7 @@ import { matchHistory } from "./domains.js";
 const cleanupAlarm = "scheduled-cleanup";
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (!["preview", "clean", "setSchedule", "getSchedule"].includes(message.action)) return;
+  if (!["getRuleStats", "clean", "setSchedule", "getSchedule"].includes(message.action)) return;
   handleMessage(message).then(
     result => sendResponse({ ok: true, ...result }),
     error => sendResponse({ ok: false, error: error.message })
@@ -33,23 +33,33 @@ async function handleMessage(message) {
 }
 
 async function handleAction(action, source = "manual") {
-  const { rules = [] } = await chrome.storage.local.get("rules");
-  if (!rules.length) throw new Error("请先添加需要清理的域名。");
+  const { rules = [], lastCleanupByDomain = {} } = await chrome.storage.local.get(["rules", "lastCleanupByDomain"]);
+  if (action === "clean" && !rules.length) throw new Error("请先添加需要清理的域名。");
+  if (!rules.length) return { ruleStats: [], total: 0 };
   // 默认只返回 24 小时内的 100 条；这里查询全部时间与全部页面。
   const items = await chrome.history.search({ text: "", startTime: 0, maxResults: 2147483647 });
   const { matches, counts } = matchHistory(items, rules);
 
-  if (action === "preview") {
+  if (action === "getRuleStats") {
     return {
       total: matches.length,
-      counts,
-      samples: matches.slice(0, 6).map(({ url, title }) => ({ url, title }))
+      ruleStats: rules.map((rule, index) => ({
+        ...rule,
+        count: counts[index],
+        lastCleanupAt: lastCleanupByDomain[rule.domain] ?? null
+      }))
     };
   }
 
   const deleted = await deleteMatches(matches);
   const lastCleanup = { count: deleted, at: Date.now(), source };
-  await chrome.storage.local.set({ lastCleanup });
+  await chrome.storage.local.set({
+    lastCleanup,
+    lastCleanupByDomain: {
+      ...lastCleanupByDomain,
+      ...Object.fromEntries(rules.map(rule => [rule.domain, lastCleanup.at]))
+    }
+  });
   return { lastCleanup };
 }
 

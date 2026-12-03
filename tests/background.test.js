@@ -29,7 +29,10 @@ globalThis.chrome = {
   },
   history: {
     async search() { return history; },
-    async deleteUrl({ url }) { deleted.push(url); }
+    async deleteUrl({ url }) {
+      deleted.push(url);
+      history = history.filter(item => item.url !== url);
+    }
   }
 };
 
@@ -113,23 +116,61 @@ test("定时清理使用最新规则、保留无关历史并记录自动清理�
   await listeners.alarm({ name: "other-alarm" });
   assert.deepEqual(deleted, []);
   await listeners.alarm({ name: "scheduled-cleanup" });
-  assert.deepEqual(deleted, history.slice(0, 2).map(item => item.url));
+  assert.deepEqual(deleted, ["https://example.com/a", "https://www.example.com/b"]);
   assert.equal(stored.lastCleanup.count, 2);
   assert.equal(stored.lastCleanup.source, "scheduled");
   assert.ok(stored.lastCleanup.at <= Date.now());
+  assert.deepEqual(stored.lastCleanupByDomain, {
+    "example.com": stored.lastCleanup.at,
+    "www.example.com": stored.lastCleanup.at
+  });
 });
 
-test("没有规则时跳过定时清理；手动预览和清理仍可正常使用", async () => {
+test("没有规则时返回空名单并跳过定时清理；手动统计和清理正常使用", async () => {
+  assert.deepEqual(await request({ action: "getRuleStats" }), { ok: true, ruleStats: [], total: 0 });
   stored.cleanupInterval = 15;
   await listeners.alarm({ name: "scheduled-cleanup" });
   assert.equal(stored.lastCleanup, undefined);
   stored.rules = [{ domain: "example.com", includeSubdomains: false }];
   history = [{ url: "https://example.com/a", title: "Example" }];
-  const preview = await request({ action: "preview" });
-  assert.equal(preview.total, 1);
+  const stats = await request({ action: "getRuleStats" });
+  assert.equal(stats.total, 1);
+  assert.deepEqual(stats.ruleStats, [{ ...stored.rules[0], count: 1, lastCleanupAt: null }]);
   assert.deepEqual(deleted, []);
   const result = await request({ action: "clean" });
   assert.equal(result.lastCleanup.count, 1);
   assert.equal(result.lastCleanup.source, "manual");
-  assert.deepEqual(deleted, [history[0].url]);
+  assert.deepEqual(deleted, ["https://example.com/a"]);
+  const after = await request({ action: "getRuleStats" });
+  assert.deepEqual(after.ruleStats, [{ ...stored.rules[0], count: 0, lastCleanupAt: result.lastCleanup.at }]);
+});
+
+test("名单按域名返回数量和独立的上次清理时间；重叠网址总数去重", async () => {
+  stored.rules = [
+    { domain: "example.com", includeSubdomains: true },
+    { domain: "www.example.com", includeSubdomains: false },
+    { domain: "other.test", includeSubdomains: false }
+  ];
+  stored.lastCleanup = { at: 999, count: 2, source: "manual" };
+  stored.lastCleanupByDomain = { "example.com": 100, "www.example.com": 200 };
+  history = [{ url: "https://example.com/a" }, { url: "https://www.example.com/b" }];
+  const stats = await request({ action: "getRuleStats" });
+  assert.equal(stats.total, 2);
+  assert.deepEqual(stats.ruleStats.map(({ count, lastCleanupAt }) => ({ count, lastCleanupAt })), [
+    { count: 2, lastCleanupAt: 100 },
+    { count: 1, lastCleanupAt: 200 },
+    { count: 0, lastCleanupAt: null }
+  ]);
+  assert.deepEqual(deleted, []);
+});
+
+test("清理只更新当前名单的时间，不将全局清理时间误用到新域名", async () => {
+  stored.rules = [{ domain: "example.com", includeSubdomains: false }];
+  stored.lastCleanupByDomain = { "other.test": 123 };
+  await request({ action: "clean" });
+  assert.equal(stored.lastCleanupByDomain["example.com"], stored.lastCleanup.at);
+  assert.equal(stored.lastCleanupByDomain["other.test"], 123);
+  stored.rules.push({ domain: "new.test", includeSubdomains: false });
+  const stats = await request({ action: "getRuleStats" });
+  assert.equal(stats.ruleStats[1].lastCleanupAt, null);
 });
