@@ -8,7 +8,17 @@ const status = document.querySelector("#status");
 const preview = document.querySelector("#preview");
 const previewButton = document.querySelector("#preview-button");
 const cleanButton = document.querySelector("#clean-button");
+const cleanupInterval = document.querySelector("#cleanup-interval");
 let rules = [];
+
+document.querySelector("#schedule-form").addEventListener("submit", event => {
+  event.preventDefault();
+  runAction(async () => {
+    const schedule = await request("setSchedule", { periodInMinutes: Number(cleanupInterval.value) });
+    renderSchedule(schedule);
+    status.textContent = schedule.periodInMinutes ? "定时清理已开启，将自动删除名单中的匹配历史。" : "定时清理已关闭。";
+  });
+});
 
 form.addEventListener("submit", event => {
   event.preventDefault();
@@ -41,6 +51,7 @@ runAction(async () => {
   rules = saved.rules;
   renderRules();
   renderLastCleanup(saved.lastCleanup);
+  renderSchedule(await request("getSchedule"));
 });
 
 async function runAction(action) {
@@ -59,7 +70,7 @@ async function runAction(action) {
 }
 
 function setBusy(busy) {
-  document.querySelectorAll("button, input").forEach(control => { control.disabled = busy; });
+  document.querySelectorAll("button, input, select").forEach(control => { control.disabled = busy; });
   previewButton.disabled = busy || !rules.length;
   cleanButton.disabled = busy || !rules.length;
   document.querySelector("main").setAttribute("aria-busy", String(busy));
@@ -114,8 +125,8 @@ function renderRules() {
   });
 }
 
-async function request(action) {
-  const result = await chrome.runtime.sendMessage({ action });
+async function request(action, data = {}) {
+  const result = await chrome.runtime.sendMessage({ action, ...data });
   if (!result.ok) throw new Error(result.error);
   return result;
 }
@@ -154,5 +165,13 @@ function renderPreview({ total, counts, samples }) {
 function renderLastCleanup(lastCleanup) {
   if (!lastCleanup) return;
   const time = new Date(lastCleanup.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  document.querySelector("#last-cleanup").textContent = `上次 ${time} · ${lastCleanup.count} 个网址`;
+  const source = lastCleanup.source === "scheduled" ? "自动" : "手动";
+  document.querySelector("#last-cleanup").textContent = `${source} ${time} · ${lastCleanup.count} 个网址`;
+}
+
+function renderSchedule({ periodInMinutes, nextRun }) {
+  cleanupInterval.value = String(periodInMinutes);
+  document.querySelector("#schedule-state").textContent = nextRun
+    ? `下次预计：${new Date(nextRun).toLocaleString("zh-CN")}`
+    : "自动清理已关闭，仍可使用一键清理。";
 }

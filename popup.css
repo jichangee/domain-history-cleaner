@@ -12,17 +12,20 @@ h2 { font-size: 13px; margin: 0; font-weight: 650; }
 .intro p { color: #7a8982; margin: 8px 0 22px; font-size: 12px; }
 form > label { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
 .input-row { display: flex; gap: 8px; }
-input[type="text"] { min-width: 0; flex: 1; border: 1px solid #dce3d9; background: #fff; border-radius: 9px; padding: 12px; font: inherit; color: #243c38; }
+input[type="text"], select { min-width: 0; flex: 1; border: 1px solid #dce3d9; background: #fff; border-radius: 9px; padding: 12px; font: inherit; color: #243c38; }
 input::placeholder { color: #9aa59f; font-size: 12px; }
 button { border: 0; border-radius: 9px; font: inherit; font-weight: 600; cursor: pointer; transition: background .15s; }
 button:disabled { opacity: .45; cursor: default; }
-input:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid #328471; outline-offset: 3px; }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid #328471; outline-offset: 3px; }
 .add-button { background: #e5ece3; color: #375c4b; padding: 0 17px; }
 .add-button:hover:enabled, .secondary-button:hover:enabled { background: #d9e5d6; }
 .checkbox-label { display: flex; align-items: center; gap: 7px; color: #61766c; font-size: 11px; margin: 12px 0 0; font-weight: 400; cursor: pointer; }
 input[type="checkbox"] { accent-color: #2d7360; margin: 0; width: 13px; height: 13px; }
 .checkbox-label span { color: #97a198; margin-left: auto; font-size: 10px; }
 .rules-section { margin-top: 26px; }
+.schedule-section { margin-top: 20px; padding-top: 18px; border-top: 1px solid #e3e8df; }
+#schedule-state { color: #37735a; font-size: 11px; line-height: 1.7; margin: 9px 0 0; }
+#schedule-note { color: #929b8a; font-size: 10px; line-height: 1.8; margin: 6px 0 0; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
 .section-heading > span { color: #8b978d; font-size: 11px; }
 #rules-list { max-height: 204px; overflow-y: auto; }

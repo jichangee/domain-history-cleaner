@@ -31,6 +31,26 @@
         <p id="empty-state">还没有添加网站<br><span>从一个你想清理的域名开始。</span></p>
       </section>
 
+      <section class="schedule-section" aria-labelledby="schedule-title">
+        <div class="section-heading"><h2 id="schedule-title">定时清理</h2><span>按当前清理名单执行</span></div>
+        <form id="schedule-form">
+          <label for="cleanup-interval">清理频率</label>
+          <div class="input-row">
+            <select id="cleanup-interval" aria-describedby="schedule-note">
+              <option value="0">关闭自动清理</option>
+              <option value="15">每 15 分钟</option>
+              <option value="30">每 30 分钟</option>
+              <option value="60">每 1 小时</option>
+              <option value="360">每 6 小时</option>
+              <option value="1440">每 24 小时</option>
+            </select>
+            <button class="add-button" type="submit">保存</button>
+          </div>
+        </form>
+        <p id="schedule-state" role="status"></p>
+        <p id="schedule-note">启用后会自动删除匹配历史，无法撤销。浏览器关闭时不执行，休眠或系统调度可能使执行延迟。</p>
+      </section>
+
       <section id="preview" class="preview" hidden aria-label="清理预览">
         <div class="section-heading"><h2>匹配结果</h2><strong id="preview-total"></strong></div>
         <p class="preview-note">网址按去重统计；清理时删除其全部访问记录。</p>

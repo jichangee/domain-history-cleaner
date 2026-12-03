@@ -1,15 +1,38 @@
 import { matchHistory } from "./domains.js";
 
+const cleanupAlarm = "scheduled-cleanup";
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message.action !== "preview" && message.action !== "clean") return;
-  handleAction(message.action).then(
+  if (!["preview", "clean", "setSchedule", "getSchedule"].includes(message.action)) return;
+  handleMessage(message).then(
     result => sendResponse({ ok: true, ...result }),
     error => sendResponse({ ok: false, error: error.message })
   );
   return true;
 });
 
-async function handleAction(action) {
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name !== cleanupAlarm) return;
+  return runScheduledCleanup().catch(error => console.error("定时清理失败：", error));
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  restoreSchedule().catch(error => console.error("恢复定时清理失败：", error));
+});
+
+// 旧版 Chrome 不保证重启后保留 alarm，每次后台启动时按已保存的设置恢复。
+restoreSchedule().catch(error => console.error("恢复定时清理失败：", error));
+
+async function handleMessage(message) {
+  if (message.action === "setSchedule") return saveSchedule(message.periodInMinutes);
+  if (message.action === "getSchedule") {
+    await restoreSchedule();
+    return getSchedule();
+  }
+  return handleAction(message.action);
+}
+
+async function handleAction(action, source = "manual") {
   const { rules = [] } = await chrome.storage.local.get("rules");
   if (!rules.length) throw new Error("请先添加需要清理的域名。");
   // 默认只返回 24 小时内的 100 条；这里查询全部时间与全部页面。
@@ -25,9 +48,43 @@ async function handleAction(action) {
   }
 
   const deleted = await deleteMatches(matches);
-  const lastCleanup = { count: deleted, at: Date.now() };
+  const lastCleanup = { count: deleted, at: Date.now(), source };
   await chrome.storage.local.set({ lastCleanup });
   return { lastCleanup };
+}
+
+async function saveSchedule(periodInMinutes) {
+  if (![0, 15, 30, 60, 360, 1440].includes(periodInMinutes)) {
+    throw new Error("请选择有效的定时清理间隔。");
+  }
+  if (periodInMinutes) {
+    await chrome.alarms.create(cleanupAlarm, { delayInMinutes: periodInMinutes, periodInMinutes });
+  } else {
+    await chrome.alarms.clear(cleanupAlarm);
+  }
+  await chrome.storage.local.set({ cleanupInterval: periodInMinutes });
+  return getSchedule();
+}
+
+async function restoreSchedule() {
+  const { cleanupInterval = 0 } = await chrome.storage.local.get("cleanupInterval");
+  if (!cleanupInterval) return;
+  const alarm = await chrome.alarms.get(cleanupAlarm);
+  if (!alarm) {
+    await chrome.alarms.create(cleanupAlarm, { delayInMinutes: cleanupInterval, periodInMinutes: cleanupInterval });
+  }
+}
+
+async function getSchedule() {
+  const { cleanupInterval = 0 } = await chrome.storage.local.get("cleanupInterval");
+  const alarm = await chrome.alarms.get(cleanupAlarm);
+  return { periodInMinutes: cleanupInterval, nextRun: alarm?.scheduledTime ?? null };
+}
+
+async function runScheduledCleanup() {
+  const { cleanupInterval = 0, rules = [] } = await chrome.storage.local.get(["cleanupInterval", "rules"]);
+  if (!cleanupInterval || !rules.length) return;
+  await handleAction("clean", "scheduled");
 }
 
 async function deleteMatches(matches) {
